@@ -116,6 +116,7 @@ func (b *Backend) installPluginWithOptions(zipPath string, opts plugin.InstallOp
 	})
 	if err != nil {
 		core.Logf("webchat: 插件安装失败：%v", err)
+		b.recordPluginError("", err)
 		return nil, err
 	}
 	core.PublishConfig(b.cfg)
@@ -134,6 +135,7 @@ func (b *Backend) togglePlugin(id string, enabled bool) (map[string]interface{},
 	if err := plugin.SetEnabled(b.cfg, id, enabled, func(c *core.Config) error {
 		return c.Save()
 	}); err != nil {
+		b.recordPluginError(id, err)
 		return nil, err
 	}
 	core.PublishConfig(b.cfg)
@@ -165,6 +167,7 @@ func (b *Backend) uninstallPlugin(id string) (map[string]interface{}, error) {
 		return c.Save()
 	}); err != nil {
 		// 卸载失败时把其余插件重新拉起来，别让一次失败清空工具集。
+		b.recordPluginError(id, err)
 		b.bootMCP(false)
 		return nil, err
 	}
@@ -212,6 +215,11 @@ func (b *Backend) pluginView() map[string]interface{} {
 				item["connected"] = st.Alive
 				item["tools"] = st.Tools
 				item["error"] = st.Err
+			}
+			if e, ok := b.pluginError(rec.ID); ok {
+				item["last_error"] = e.Message
+				item["last_error_at"] = e.At
+				item["last_error_stage"] = e.Stage
 			}
 			items = append(items, item)
 		}

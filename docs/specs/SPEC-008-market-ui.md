@@ -1,7 +1,7 @@
 ---
 id: SPEC-008
 title: 提供市场浏览搜索与一键安装更新
-status: blocked
+status: done
 priority: P2
 depends-on: [SPEC-002, SPEC-007]
 source:
@@ -29,16 +29,16 @@ owner: unassigned
 
 ## 验收标准
 
-- [ ] AC-1：市场页展示名称、描述、版本、作者、权限摘要、依赖、安装状态。
-- [ ] AC-2：搜索按 ID/名称/描述过滤，空结果有提示。
-- [ ] AC-3：点击安装先展示 SPEC-005 确认数据，确认后才下载。
-- [ ] AC-4：下载中断、哈希/签名失败时不改变已安装版本，错误可见。
-- [ ] AC-5：已安装插件有新版本时显示“更新”，点击走升级流程（SPEC-011）。
-- [ ] AC-6：索引不可达时显示错误与“重试”，不阻塞对话与设置其他页。
-- [ ] AC-7：市场页首次加载不阻塞主窗口；索引请求异步，超时 ≤10s。
-- [ ] AC-8：不做后台静默更新；只有用户点击时联网。
-- [ ] AC-9：安装中禁用重复点击，操作完成刷新市场与已安装列表。
-- [ ] AC-10：UI 探针覆盖市场页入口与主要绑定，不因缺少索引而失败。
+- [x] AC-1：市场页展示名称、描述、版本、作者、权限摘要、依赖、安装状态。
+- [x] AC-2：搜索按 ID/名称/描述过滤，空结果有提示。
+- [x] AC-3：点击安装先展示 SPEC-005 确认数据，确认后才下载。
+- [x] AC-4：下载中断、哈希/签名失败时不改变已安装版本，错误可见。
+- [x] AC-5：已安装插件有新版本时显示“更新”，点击走升级流程（SPEC-011）。
+- [x] AC-6：索引不可达时显示错误与“重试”，不阻塞对话与设置其他页。
+- [x] AC-7：市场页首次加载不阻塞主窗口；索引请求异步，超时 ≤10s。
+- [x] AC-8：不做后台静默更新；只有用户点击时联网。
+- [x] AC-9：安装中禁用重复点击，操作完成刷新市场与已安装列表。
+- [x] AC-10：UI 探针覆盖市场页入口与主要绑定，不因缺少索引而失败。
 
 ## 技术说明
 
@@ -67,3 +67,10 @@ powershell -ExecutionPolicy Bypass -File scripts\webui_probe.ps1 ...
 
 - [x] Q1：索引签名强制（ADR-013），安装前按验签后的条目执行。
 - [ ] Q6：是否需要 CLI 安装入口（首版不做）。
+
+## 实现记录
+
+- 2026-12-10 完成。
+- 代码：`internal/webchat/plugin_market.go`（`pluginMarket`、`installPluginFromMarket`、`downloadMarketPackage`、`pluginSetIndex`、`rollbackPlugin`）；`internal/webchat/web/app.js`（扩展页市场卡片、搜索过滤、安装/更新/回滚确认）；`internal/webchat/webchat_windows.go` 绑定 `pluginMarket`/`pluginInstallMarket`/`pluginCheckUpdates`/`pluginSetIndex`/`pluginRollback`；`internal/webchat/pages.go` 暴露索引配置。
+- 验证：`go test ./internal/webchat -run "PluginMarket|PluginInstall|PluginSetIndex"` 通过（安装、更新检测、升级、回滚、不兼容拒绝、未配置不联网、索引不可达只报错不失败）；`node internal/webchat/web/verify_ui.js` 77/0；`node scripts/audit_ui.js` 致命 0。
+- 说明：市场页默认不自动联网；下载临时文件放 `plugins/.tmp/`，失败即删；离线时显示缓存并标记。

@@ -60,6 +60,13 @@ type PluginConfig struct {
 	PubkeyFingerprint string `json:"pubkey_fp,omitempty"`
 }
 
+// PluginIndexKey 是私有索引源的可信公钥（SPEC-007 / Q4）。
+// KeyID 与 index.sig.json 的 key_id 对应；Pubkey 是 base64 编码的 32 字节 Ed25519 公钥。
+type PluginIndexKey struct {
+	KeyID  string `json:"key_id"`
+	Pubkey string `json:"pubkey"`
+}
+
 // IsRemote 判断是否为远程 MCP。
 func (m MCPServer) IsRemote() bool { return m.URL != "" }
 
@@ -264,6 +271,13 @@ type Config struct {
 	MCPServers []MCPServer `json:"mcp_servers,omitempty"`
 	// Plugins 是已安装的工具插件记录；插件通过独立 MCP 进程提供工具。
 	Plugins []PluginConfig `json:"plugins,omitempty"`
+	// PluginIndexURL 是市场索引地址；默认空表示未配置（官方 registry 尚未上线）。
+	PluginIndexURL string `json:"plugin_index_url,omitempty"`
+	// PluginIndexKeys 是用户显式导入的私有索引公钥（key_id → 公钥）。
+	PluginIndexKeys []PluginIndexKey `json:"plugin_index_keys,omitempty"`
+	// PluginDevAllowUnsignedIndex 是开发模式开关：放行未签名索引，
+	// 市场页会持续标记“未验证来源”（SPEC-007 AC-11）。
+	PluginDevAllowUnsignedIndex bool `json:"plugin_dev_allow_unsigned_index,omitempty"`
 
 	// PermMode 权限模式：ask（默认，写操作询问）/ auto（自动）/ plan（只读）。
 	PermMode string `json:"perm_mode,omitempty"`

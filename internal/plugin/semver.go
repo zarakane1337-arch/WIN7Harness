@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"win7harness/internal/core"
 )
 
 // semver 是插件清单与依赖范围使用的最小 SemVer 实现。
@@ -144,6 +146,38 @@ func matchesOne(v semver, cond string) bool {
 		}
 		return compareSemver(v, base) == 0
 	}
+}
+
+// CompareVersions 解析并比较两个版本号，供 UI/更新检查复用。
+func CompareVersions(a, b string) (int, error) {
+	va, err := parseSemver(a)
+	if err != nil {
+		return 0, err
+	}
+	vb, err := parseSemver(b)
+	if err != nil {
+		return 0, err
+	}
+	return compareSemver(va, vb), nil
+}
+
+// VersionSatisfies 判断版本是否满足依赖范围。
+func VersionSatisfies(version, rawRange string) bool { return matchesRange(version, rawRange) }
+
+// EntryCompatible 判断索引条目是否与当前客户端兼容（SPEC-008/SPEC-011）。
+func EntryCompatible(e *IndexEntry) bool {
+	if e == nil || e.APIVersion != APIVersion {
+		return false
+	}
+	cur, err := parseSemver(core.Version)
+	if err != nil {
+		return true // 客户端版本无法解析时不额外拦截
+	}
+	need, err := parseSemver(e.MinAppVersion)
+	if err != nil {
+		return false
+	}
+	return compareSemver(cur, need) >= 0
 }
 
 // isValidRange 只做语法检查，供清单校验使用。

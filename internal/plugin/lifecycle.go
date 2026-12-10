@@ -73,8 +73,15 @@ func SetEnabled(cfg *core.Config, id string, enabled bool, save func(*core.Confi
 		return fmt.Errorf("插件 %s 未安装", id)
 	}
 	if enabled {
-		if _, err := ManifestFor(cfg.Plugins[idx]); err != nil {
+		m, err := ManifestFor(cfg.Plugins[idx])
+		if err != nil {
 			return err
+		}
+		// 启用前再检测一次运行时：装完才卸载运行时也要拦住（SPEC-010）。
+		if len(m.Runtime) > 0 {
+			if _, rerr := CheckRuntime(VersionDir(m.ID, m.Version), m.Runtime); rerr != nil {
+				return &Error{Stage: StageRuntime, PluginID: m.ID, Version: m.Version, Op: "enable", Err: rerr}
+			}
 		}
 	}
 	old := cfg.Plugins[idx].Enabled
@@ -101,6 +108,75 @@ func Find(cfg *core.Config, id string) (core.PluginConfig, bool) {
 		}
 	}
 	return core.PluginConfig{}, false
+}
+
+// Upgrade 用新包升级同 ID 插件：只接受更高版本，成功后保留一版回滚。
+// 运行中拒绝由调用方（webchat）负责（SPEC-011 AC-8）。
+func Upgrade(zipPath string, opts InstallOptions, cfg *core.Config, save func(*core.Config) error) (*Installed, error) {
+	opts.Upgrade = true
+	return InstallLocalWithOptions(zipPath, opts, cfg, save)
+}
+
+// Rollback 切回上一版本。只改配置、不动目录：
+// 当前版本目录保留为新的 previous，失败时不改变可用版本（AC-5/AC-7）。
+func Rollback(cfg *core.Config, id string, save func(*core.Config) error) error {
+	if cfg == nil || save == nil {
+		return &Error{Stage: StageInstall, PluginID: id, Op: "rollback", Err: fmt.Errorf("配置未加载")}
+	}
+	id = strings.TrimSpace(id)
+	idx := -1
+	for i, p := range cfg.Plugins {
+		if p.ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return &Error{Stage: StageInstall, PluginID: id, Op: "rollback", Err: fmt.Errorf("插件 %s 未安装", id)}
+	}
+	prev := strings.TrimSpace(cfg.Plugins[idx].Previous)
+	if prev == "" {
+		return &Error{Stage: StageInstall, PluginID: id, Op: "rollback", Err: fmt.Errorf("没有可回滚的版本")}
+	}
+	// 回滚目标必须在磁盘上且清单完整，否则拒绝切换。
+	if _, err := ManifestFor(core.PluginConfig{ID: id, Version: prev}); err != nil {
+		return &Error{Stage: StageInstall, PluginID: id, Version: prev, Op: "rollback",
+			Err: fmt.Errorf("回滚目标不可用：%w", err)}
+	}
+	old := cfg.Plugins[idx]
+	cfg.Plugins[idx].Version = prev
+	cfg.Plugins[idx].Previous = old.Version
+	if err := save(cfg); err != nil {
+		cfg.Plugins[idx] = old
+		return &Error{Stage: StageConfig, PluginID: id, Op: "rollback", Err: fmt.Errorf("保存配置失败：%w", err)}
+	}
+	return nil
+}
+
+// pruneVersions 只保留当前与上一版目录，避免磁盘无限增长（AC-9）。
+// 删除失败不视为致命：Windows 文件锁可能让旧目录暂时删不掉。
+func pruneVersions(id string, keep ...string) {
+	keepSet := map[string]bool{}
+	for _, v := range keep {
+		if v = strings.TrimSpace(v); v != "" {
+			keepSet[v] = true
+		}
+	}
+	entries, err := os.ReadDir(PluginDir(id))
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || keepSet[e.Name()] {
+			continue
+		}
+		if _, err := parseSemver(e.Name()); err != nil {
+			continue // .tmp / .index 等非版本目录不动
+		}
+		if err := os.RemoveAll(filepath.Join(PluginDir(id), e.Name())); err != nil {
+			core.Logf("plugin: 清理旧版本目录失败（可下次重试）：%s: %v", e.Name(), err)
+		}
+	}
 }
 
 // EnabledSpecs 返回所有启用插件对应的 MCP 配置；单个插件失败不影响其他项。

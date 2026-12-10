@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   GO_VERSION: "1.20.14"
   CGO_ENABLED: "0"
@@ -17,6 +21,7 @@ jobs:
   build:
     name: build (${{ matrix.goarch }})
     runs-on: ubuntu-22.04
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +68,7 @@ jobs:
   vet:
     name: vet
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -77,6 +83,7 @@ jobs:
   meta:
     name: meta
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: 版本号单一来源（非阻断）
@@ -95,6 +102,7 @@ jobs:
   selftest:
     name: selftest (windows)
     runs-on: windows-2022
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -121,6 +129,7 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -157,4 +166,37 @@ jobs:
         if: runner.os == 'Windows'
         env:
           GOARCH: "386"
-        run: go test ./internal/core/... ./internal/tools/... ./internal/agent/... ./internal/webchat/... ./internal/selftest/... ./internal/win32/... -count=1 -timeout 15m
+        run: go test ./internal/core/... ./internal/tools/... ./internal/agent/... ./internal/webchat/... ./internal/plugin/... ./internal/selftest/... ./internal/win32/... -count=1 -timeout 15m
+
+  ui:
+    name: ui (static probe)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 前端结构与绑定静态检查
+        # 对应本地已跑通的命令：node internal/webchat/web/verify_ui.js（77 项，失败即 exit 1）
+        run: node internal/webchat/web/verify_ui.js
+      - name: 前后端绑定审计
+        # 对应本地已跑通的命令：node scripts/audit_ui.js（致命问题 exit 1）
+        run: node scripts/audit_ui.js
+
+  ci-ok:
+    name: ci-ok
+    # 汇总 job 必须 always()，否则上游失败时它也跳过，required check 永远等不到结果。
+    if: always()
+    needs: [build, vet, meta, selftest, test, ui]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: 汇总各 job 结果
+        run: |
+          results=("${{ needs.build.result }}" "${{ needs.vet.result }}" "${{ needs.meta.result }}" "${{ needs.selftest.result }}" "${{ needs.test.result }}" "${{ needs.ui.result }}")
+          echo "build vet meta selftest test ui = ${results[*]}"
+          for r in "${results[@]}"; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
+              echo "::error title=CI 未通过::至少一个 job 结果为 $r"
+              exit 1
+            fi
+          done
+          echo "全部必需 job 通过"

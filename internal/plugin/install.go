@@ -42,6 +42,10 @@ type InstallOptions struct {
 	RequireSignature bool
 	// AllowPublisherChange 允许同 ID 但作者公钥变化的安装（仍需上层显式确认）。
 	AllowPublisherChange bool
+	// Upgrade 允许同 ID 升级；只接受 SemVer 更高且签名有效的包（SPEC-011）。
+	Upgrade bool
+	// Index 是市场索引；非空时按同一索引源解析依赖（SPEC-009 AC-9）。
+	Index *Index
 }
 
 // InstallLocal 安装本地 ZIP：不要求签名；有签名则验证并记录，未签名标记为未验证来源。
@@ -100,8 +104,13 @@ func InstallLocalWithOptions(zipPath string, opts InstallOptions, cfg *core.Conf
 	} else if opts.RequireSignature {
 		return nil, fmt.Errorf("安装失败：缺少作者签名（%s）", SignatureFile)
 	}
-	for _, p := range cfg.Plugins {
-		if p.ID == m.ID {
+	existingIdx := -1
+	for i, p := range cfg.Plugins {
+		if p.ID != m.ID {
+			continue
+		}
+		existingIdx = i
+		if !opts.Upgrade {
 			if fingerprint != "" && p.PubkeyFingerprint != "" &&
 				!strings.EqualFold(fingerprint, p.PubkeyFingerprint) && !opts.AllowPublisherChange {
 				return nil, fmt.Errorf("安装失败：发布者变更（原公钥 %s，新公钥 %s），需显式确认",
@@ -109,6 +118,30 @@ func InstallLocalWithOptions(zipPath string, opts InstallOptions, cfg *core.Conf
 			}
 			return nil, fmt.Errorf("安装失败：插件 %s 已安装（版本 %s）；升级请使用升级流程", m.ID, p.Version)
 		}
+		oldV, err := parseSemver(p.Version)
+		if err != nil {
+			return nil, fmt.Errorf("安装失败：已安装版本 %q 无法比较：%w", p.Version, err)
+		}
+		newV, err := parseSemver(m.Version)
+		if err != nil {
+			return nil, fmt.Errorf("安装失败：新版本 %q 无法比较：%w", m.Version, err)
+		}
+		if compareSemver(newV, oldV) <= 0 {
+			return nil, fmt.Errorf("安装失败：版本未提升（当前 %s，新包 %s）", p.Version, m.Version)
+		}
+		if p.PubkeyFingerprint != "" {
+			if fingerprint == "" {
+				return nil, fmt.Errorf("安装失败：升级包缺少作者签名（原版本已验签 %s）", p.PubkeyFingerprint)
+			}
+			if !strings.EqualFold(fingerprint, p.PubkeyFingerprint) && !opts.AllowPublisherChange {
+				return nil, fmt.Errorf("安装失败：发布者变更（原公钥 %s，新公钥 %s），需显式确认",
+					p.PubkeyFingerprint, fingerprint)
+			}
+		}
+	}
+	var oldRec core.PluginConfig
+	if existingIdx >= 0 {
+		oldRec = cfg.Plugins[existingIdx]
 	}
 	target := VersionDir(m.ID, m.Version)
 	if _, err := os.Stat(target); err == nil {
@@ -147,6 +180,22 @@ func InstallLocalWithOptions(zipPath string, opts InstallOptions, cfg *core.Conf
 	if err := m2.Validate(tmp); err != nil {
 		return nil, fmt.Errorf("安装失败：%w", err)
 	}
+	// 安装前检测外部运行时，缺失/版本不足直接阻止（SPEC-010 AC-2/AC-3）。
+	if len(m2.Runtime) > 0 {
+		if _, rerr := CheckRuntime(tmp, m2.Runtime); rerr != nil {
+			return nil, &Error{Stage: StageRuntime, PluginID: m2.ID, Version: m2.Version, Op: "install", Err: rerr}
+		}
+	}
+	// 依赖必须先满足；本轮只解析，不自动安装（SPEC-009 AC-2/AC-3）。
+	if len(m2.Dependencies) > 0 {
+		installed := make(map[string]string, len(cfg.Plugins))
+		for _, p := range cfg.Plugins {
+			installed[p.ID] = p.Version
+		}
+		if _, derr := ResolveDependencies(m2, opts.Index, installed, nil); derr != nil {
+			return nil, derr
+		}
+	}
 
 	if err := os.MkdirAll(PluginDir(m.ID), 0o755); err != nil {
 		return nil, fmt.Errorf("安装失败：创建插件目录：%w", err)
@@ -163,6 +212,28 @@ func InstallLocalWithOptions(zipPath string, opts InstallOptions, cfg *core.Conf
 	rec := core.PluginConfig{
 		ID: m2.ID, Version: m2.Version, Enabled: false, Source: source,
 		Verified: verified, PubkeyFingerprint: fingerprint,
+	}
+	if existingIdx >= 0 {
+		// 升级：保留启用状态，记录上一版用于回滚（SPEC-011 AC-4/AC-5）。
+		next := oldRec
+		next.Version = m2.Version
+		next.Previous = oldRec.Version
+		next.Source = source
+		next.Verified = verified
+		if fingerprint != "" {
+			next.PubkeyFingerprint = fingerprint
+		}
+		cfg.Plugins[existingIdx] = next
+		if err := save(cfg); err != nil {
+			cfg.Plugins[existingIdx] = oldRec
+			_ = os.RemoveAll(target)
+			return nil, fmt.Errorf("安装失败：保存配置：%w", err)
+		}
+		pruneVersions(m2.ID, m2.Version, oldRec.Version)
+		return &Installed{
+			Manifest: m2, Dir: target,
+			Verified: verified, PubkeyFingerprint: fingerprint,
+		}, nil
 	}
 	cfg.Plugins = append(cfg.Plugins, rec)
 	if err := save(cfg); err != nil {

@@ -10,6 +10,9 @@ import (
 
 var pluginIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
 
+// indexKeyIDPattern 限制索引公钥名：与 key_id 的常见写法一致，避免空白与路径字符。
+var indexKeyIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
 // EnsureDirs 创建必要目录（数据目录、会话目录、工作目录）。
 func EnsureDirs(c *Config) error {
 	if strings.TrimSpace(c.WorkDir) != "" {
@@ -240,6 +243,7 @@ func (c *Config) Normalize() {
 		SetStartupWarning("原工作区不可用（" + err.Error() + "），已改回 " + c.WorkDir)
 	}
 	c.normalizePlugins()
+	c.normalizePluginIndex()
 	c.Browser.Normalize()
 }
 
@@ -270,6 +274,27 @@ func (c *Config) normalizePlugins() {
 		out = append(out, p)
 	}
 	c.Plugins = out
+}
+
+// normalizePluginIndex 清理索引配置：去掉空项、非法 key_id 与重复 key_id。
+func (c *Config) normalizePluginIndex() {
+	c.PluginIndexURL = strings.TrimSpace(c.PluginIndexURL)
+	if len(c.PluginIndexKeys) == 0 {
+		c.PluginIndexKeys = nil
+		return
+	}
+	seen := make(map[string]bool, len(c.PluginIndexKeys))
+	out := make([]PluginIndexKey, 0, len(c.PluginIndexKeys))
+	for _, k := range c.PluginIndexKeys {
+		id := strings.TrimSpace(k.KeyID)
+		pub := strings.TrimSpace(k.Pubkey)
+		if id == "" || pub == "" || !indexKeyIDPattern.MatchString(id) || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, PluginIndexKey{KeyID: id, Pubkey: pub})
+	}
+	c.PluginIndexKeys = out
 }
 
 // Normalize 规范化浏览器自动化配置，保证零值与非法输入安全回落。

@@ -1,8 +1,8 @@
 # 插件市场 Spec 索引 / Spec Index
 
-状态：**草案（待激活确认）**
+状态：**M1/M2 客户端已交付（SPEC-001~012 done）**
 需求来源：[../requirements.md](../requirements.md)
-架构：[../architecture.md](../architecture.md) · 规范：[../plugin-spec.md](../plugin-spec.md) · 决策：[../decisions.md](../decisions.md)
+架构：[../plugin-architecture.md](../plugin-architecture.md) · 规范：[../plugin-spec.md](../plugin-spec.md) · 决策：[../decisions.md](../decisions.md)
 
 ## 1. 票据列表
 
@@ -14,12 +14,12 @@
 | SPEC-004 | 在任务运行中拒绝插件生命周期操作 | done | P1 | 003 | FR-11/12；ADR-005 | [SPEC-004](SPEC-004-lifecycle-runtime-guard.md) |
 | SPEC-005 | 展示插件权限并在安装启用前确认 | done | P1 | 001, 002 | FR-10；NFR-7；ADR-006 | [SPEC-005](SPEC-005-permissions-consent.md) |
 | SPEC-006 | 校验作者签名与插件包哈希 | done | P1 | 001, 002 | FR-7；NFR-7 | [SPEC-006](SPEC-006-signature-hash.md) |
-| SPEC-007 | 读取并缓存市场索引（含离线与私有源） | ready | P2 | 006 | FR-4/15；NFR-3/5 | [SPEC-007](SPEC-007-market-index.md) |
-| SPEC-008 | 提供市场浏览搜索与一键安装更新 | blocked | P2 | 002, 007 | FR-5/6/16；NFR-5 | [SPEC-008](SPEC-008-market-ui.md) |
-| SPEC-009 | 解析插件间依赖并保护被依赖项 | blocked | P2 | 007 | FR-8；ADR-007 | [SPEC-009](SPEC-009-plugin-dependencies.md) |
-| SPEC-010 | 检测插件所需外部运行时 | ready | P2 | 001 | FR-9；ADR-007 | [SPEC-010](SPEC-010-runtime-detection.md) |
-| SPEC-011 | 支持同 ID 升级与一版回滚 | blocked | P2 | 003, 006, 009 | FR-13；NFR-9；ADR-010 | [SPEC-011](SPEC-011-upgrade-rollback.md) |
-| SPEC-012 | 统一插件错误模型与可观测性 | ready | P2 | 002 | FR-16；NFR-7/8 | [SPEC-012](SPEC-012-error-observability.md) |
+| SPEC-007 | 读取并缓存市场索引（含离线与私有源） | done | P2 | 006 | FR-4/15；NFR-3/5 | [SPEC-007](SPEC-007-market-index.md) |
+| SPEC-008 | 提供市场浏览搜索与一键安装更新 | done | P2 | 002, 007 | FR-5/6/16；NFR-5 | [SPEC-008](SPEC-008-market-ui.md) |
+| SPEC-009 | 解析插件间依赖并保护被依赖项 | done | P2 | 007 | FR-8；ADR-007 | [SPEC-009](SPEC-009-plugin-dependencies.md) |
+| SPEC-010 | 检测插件所需外部运行时 | done | P2 | 001 | FR-9；ADR-007 | [SPEC-010](SPEC-010-runtime-detection.md) |
+| SPEC-011 | 支持同 ID 升级与一版回滚 | done | P2 | 003, 006, 009 | FR-13；NFR-9；ADR-010 | [SPEC-011](SPEC-011-upgrade-rollback.md) |
+| SPEC-012 | 统一插件错误模型与可观测性 | done | P2 | 002 | FR-16；NFR-7/8 | [SPEC-012](SPEC-012-error-observability.md) |
 | SPEC-013 | 产出索引规范校验工具与示例插件 | draft | P2 | 007 | M4；FR-4/7/8 | [SPEC-013](SPEC-013-registry-tooling-examples.md) |
 | SPEC-014 | 完成插件功能 Win7 双架构验证 | draft | P3 | 全部 | NFR-1/2；M5 | [SPEC-014](SPEC-014-win7-validation.md) |
 
@@ -90,7 +90,7 @@
   SPEC-014（全部完成后）
 ```
 
-依赖无环；`007` 已解除 Q1 阻断为 `ready`，`008/009/011` 因依赖未完成保持 `blocked`，`013/014` 保持 `draft`。
+依赖无环；`007~012` 已完成，`013/014` 保持 `draft`（registry 工具与 Win7 双架构验收）。
 
 ## 5. 就绪条件检查
 
@@ -102,12 +102,12 @@
 | 004 | 是 | 是 | 003 | 无 | done |
 | 005 | 是 | 是 | 001/002 | Q2 有默认 | done |
 | 006 | 是 | 是 | 001/002 | Q1 已确认 | done |
-| 007 | 是 | 是 | 006 | Q1/Q4 已确认 | ready |
-| 008 | 是 | 是 | 002/007 | 依赖 007 未完成 | blocked |
-| 009 | 是 | 是 | 007 | 依赖 007 未完成 | blocked |
-| 010 | 是 | 是 | 001 | 无 | ready |
-| 011 | 是 | 是 | 003/006/009 | 依赖 009 | blocked |
-| 012 | 是 | 是 | 002 | 无 | ready |
+| 007 | 是 | 是 | 006 | Q1/Q4 已确认 | done |
+| 008 | 是 | 是 | 002/007 | Q1 已确认 | done |
+| 009 | 是 | 是 | 007 | 依赖已实现 | done |
+| 010 | 是 | 是 | 001 | 无 | done |
+| 011 | 是 | 是 | 003/006/009 | 依赖已实现 | done |
+| 012 | 是 | 是 | 002 | 无 | done |
 | 013 | 是 | 是 | 007 | 依赖 007 | draft |
 | 014 | 是 | 是 | 全部 | 依赖全部 | draft |
 
@@ -132,3 +132,4 @@
 | 2026-12-09 | SPEC-001/002/003/004 实现并验收为 done；`go test ./internal/plugin ./internal/core ./internal/mcp ./internal/agent ./internal/webchat` 通过 |
 | 2026-12-09 | Q1 确认：索引强制签名（ADR-013）；SPEC-007 解除 blocked，008/009/011 仍等待依赖完成 |
 | 2026-12-09 | SPEC-005/006 实现并验收为 done；扩展页插件 UI、权限确认、签名与哈希校验完成 |
+| 2026-12-10 | SPEC-007~012 实现并验收为 done：市场索引/缓存/验签、市场 UI 与一键安装更新、依赖解析与守卫、运行时检测、升级与回滚、统一错误模型与最近错误展示；补充 `docs/plugin-spec.md`、`docs/decisions.md` |

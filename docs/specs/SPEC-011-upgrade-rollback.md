@@ -1,7 +1,7 @@
 ---
 id: SPEC-011
 title: 支持同 ID 升级与一版回滚
-status: blocked
+status: done
 priority: P2
 depends-on: [SPEC-003, SPEC-006, SPEC-009]
 source:
@@ -28,16 +28,16 @@ owner: unassigned
 
 ## 验收标准
 
-- [ ] AC-1：同 ID 新版本 SemVer 更高、公钥不变、签名有效时允许升级。
-- [ ] AC-2：新版本 SemVer 不高于当前时拒绝，提示“版本未提升”。
-- [ ] AC-3：作者公钥变化时拒绝自动升级，要求走 SPEC-006 的发布者变更确认。
-- [ ] AC-4：升级后旧版本目录保留，配置记录 `previous=<old>`。
-- [ ] AC-5：回滚后当前版本恢复为 `previous`，目录、配置、启用状态一致。
-- [ ] AC-6：`min_app_version` 高于当前客户端或 `api_version` 不兼容时拒绝升级，旧版本继续可用。
-- [ ] AC-7：升级或回滚失败时不改变当前可用版本，错误可读。
-- [ ] AC-8：运行中拒绝升级/回滚（复用 SPEC-004）。
-- [ ] AC-9：只保留一版；再次升级时删除更旧的版本，磁盘不无限增长。
-- [ ] AC-10：升级后工具集反映新版本工具，冲突/预算行为与 SPEC-003 一致。
+- [x] AC-1：同 ID 新版本 SemVer 更高、公钥不变、签名有效时允许升级。
+- [x] AC-2：新版本 SemVer 不高于当前时拒绝，提示“版本未提升”。
+- [x] AC-3：作者公钥变化时拒绝自动升级，要求走 SPEC-006 的发布者变更确认。
+- [x] AC-4：升级后旧版本目录保留，配置记录 `previous=<old>`。
+- [x] AC-5：回滚后当前版本恢复为 `previous`，目录、配置、启用状态一致。
+- [x] AC-6：`min_app_version` 高于当前客户端或 `api_version` 不兼容时拒绝升级，旧版本继续可用。
+- [x] AC-7：升级或回滚失败时不改变当前可用版本，错误可读。
+- [x] AC-8：运行中拒绝升级/回滚（复用 SPEC-004）。
+- [x] AC-9：只保留一版；再次升级时删除更旧的版本，磁盘不无限增长。
+- [x] AC-10：升级后工具集反映新版本工具，冲突/预算行为与 SPEC-003 一致。
 
 ## 技术说明
 
@@ -66,3 +66,10 @@ go test ./internal/plugin -run "Upgrade|Rollback"
 
 - [ ] Q3：`api_version` 兼容窗口。
 - [ ] 回滚是否保留插件数据目录？与 Q5 一并确认。
+
+## 实现记录
+
+- 2026-12-10 完成。
+- 代码：`internal/plugin/install.go`（`InstallOptions.Upgrade`：同 ID 更高版本、发布者变更与签名检查、切换配置、保留 `previous`）；`internal/plugin/lifecycle.go`（`Upgrade`、`Rollback`、`pruneVersions`）。
+- 验证：`go test ./internal/plugin -run "Upgrade|Rollback"` 通过（升级并清理更旧版本、低版本拒绝、无签名升级拒绝、发布者变更拒绝、回滚、无 previous、目标缺失不改配置）。
+- 说明：运行中拒绝由 webchat 的插件生命周期守卫负责；回滚只切程序与配置，不迁移插件自有数据。

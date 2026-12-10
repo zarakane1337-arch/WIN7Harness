@@ -1,7 +1,7 @@
 ---
 id: SPEC-012
 title: 统一插件错误模型与可观测性
-status: ready
+status: done
 priority: P2
 depends-on: [SPEC-002]
 source:
@@ -28,14 +28,14 @@ owner: unassigned
 
 ## 验收标准
 
-- [ ] AC-1：错误包含 `stage`（download/verify/extract/install/deps/runtime/config/start）与 `plugin_id`。
-- [ ] AC-2：每个阶段有稳定中文文案，UI 可直接展示，不需要前端拼接。
-- [ ] AC-3：日志包含阶段、插件 ID、版本、原因；不包含 API Key、私钥、签名原文。
-- [ ] AC-4：下载 URL 中的 query token 在日志中脱敏。
-- [ ] AC-5：同一插件连续失败时市场页显示最近一次错误与时间。
-- [ ] AC-6：不内置遥测，不上传安装列表或错误内容。
-- [ ] AC-7：错误可被 `errors.Is/As` 判定阶段，便于测试。
-- [ ] AC-8：panic 兜底：插件安装/启动路径的 panic 转为阶段错误，不拖垮主程序。
+- [x] AC-1：错误包含 `stage`（download/verify/extract/install/deps/runtime/config/start）与 `plugin_id`。
+- [x] AC-2：每个阶段有稳定中文文案，UI 可直接展示，不需要前端拼接。
+- [x] AC-3：日志包含阶段、插件 ID、版本、原因；不包含 API Key、私钥、签名原文。
+- [x] AC-4：下载 URL 中的 query token 在日志中脱敏。
+- [x] AC-5：同一插件连续失败时市场页显示最近一次错误与时间。
+- [x] AC-6：不内置遥测，不上传安装列表或错误内容。
+- [x] AC-7：错误可被 `errors.Is/As` 判定阶段，便于测试。
+- [x] AC-8：panic 兜底：插件安装/启动路径的 panic 转为阶段错误，不拖垮主程序。
 
 ## 技术说明
 
@@ -72,3 +72,10 @@ go test ./internal/webchat -run "PluginError"
 ## 未决问题
 
 - [ ] 是否需要“导出插件诊断包”？当前不做，复用现有诊断包即可。
+
+## 实现记录
+
+- 2026-12-10 完成。
+- 代码：`internal/plugin/errors.go`（Stage 枚举、结构化 Error、errors.Is 阶段匹配、脱敏、尾部截断、panic 兜底、日志）；`internal/webchat/plugin_market.go` 记录每插件最近错误并在市场视图返回；`internal/webchat/plugin.go` 在 `pluginView` 暴露 `last_error`。
+- 验证：`go test ./internal/plugin -run "Error|Redact|Tail|Recover"` 通过；`go test ./internal/webchat -run "PluginError|PluginMarket"` 通过（最近错误展示与脱敏）。
+- 说明：无遥测、不上传；日志键名含 KEY/TOKEN/SECRET/PASSWORD/SIG 时脱敏，URL query token 不写缓存。

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -248,6 +249,13 @@ type Backend struct {
 	schedRunning map[string]bool
 	runGate      sync.Mutex
 
+	// 插件市场最近一次错误（每个插件一条），供扩展页展示（SPEC-012 AC-5）。
+	pluginErrMu sync.Mutex
+	pluginErrs  map[string]pluginErrInfo
+	// 市场网络客户端与 http 放行只用于测试注入；生产路径为空。
+	marketClient    *http.Client
+	marketAllowHTTP bool
+
 	// 任务运行中保存的设置先暂存，下一次发消息/新建会话时再落地并重建引擎。
 	settingsMu      sync.Mutex
 	pendingSettings *settingsForm
@@ -305,6 +313,11 @@ func (b *Backend) bind() {
 	_ = b.w.Bind("pluginInstallLocal", b.installPluginLocal)
 	_ = b.w.Bind("pluginToggle", b.togglePlugin)
 	_ = b.w.Bind("pluginUninstall", b.uninstallPlugin)
+	_ = b.w.Bind("pluginMarket", b.pluginMarket)
+	_ = b.w.Bind("pluginInstallMarket", b.installPluginFromMarket)
+	_ = b.w.Bind("pluginCheckUpdates", b.pluginCheckUpdates)
+	_ = b.w.Bind("pluginSetIndex", b.pluginSetIndex)
+	_ = b.w.Bind("pluginRollback", b.rollbackPlugin)
 	_ = b.w.Bind("automation", b.automation)
 	_ = b.w.Bind("addSchedule", b.addSchedule)
 	_ = b.w.Bind("addWatch", b.addWatch)

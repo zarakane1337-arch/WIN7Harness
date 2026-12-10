@@ -16,6 +16,7 @@ WebView2 Fixed 109 UI
       └─ internal/agent    Agent 状态机、工具轮次、压缩、验证、子代理
           ├─ internal/llm  OpenAI 兼容客户端、TLS/代理、流式、重试
           ├─ internal/tools 文件/命令/Git/测试/索引/MCP/技能
+          ├─ internal/plugin 插件清单/签名/安装升级回滚/市场索引/依赖与运行时
           ├─ internal/update 更新清单、签名、GitHub/Gitee 源、下载/替换
           ├─ internal/session 会话索引、轮次日志、快照/撤销、checkpoint
           └─ internal/core 配置、路径、存储基座与通用基础
@@ -51,6 +52,7 @@ WebView2 Fixed 109 UI
 | :--- | :--- |
 | `%APPDATA%\Win7Harness` | config、skills、commands |
 | `%LOCALAPPDATA%\Win7Harness` | 会话、日志、快照、索引、更新、诊断 |
+| `%LOCALAPPDATA%\Win7Harness\plugins` | 工具插件安装目录与市场索引缓存（`.index`） |
 | 便携模式 `exe\data` | 上述数据随 U 盘走 |
 | `%TEMP%\harness-eval-*` | 评测临时沙箱 |
 
@@ -65,6 +67,8 @@ WebView2 Fixed 109 UI
 
 - [兼容性](COMPATIBILITY.md)
 - [威胁模型](threat-model.md)
+- [插件规范](plugin-spec.md)
+- [插件架构](plugin-architecture.md)
 - [已知限制](known-limitations.md)
 - [WebView2 UI](webview2-ui.md)
 - [Win32 API 备注](win32-api-notes.md)

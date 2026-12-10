@@ -1,6 +1,6 @@
 # 文档索引 / Docs
 
-当前行为以根目录 [README.md](../README.md)、[ARCHITECTURE.md](ARCHITECTURE.md)、[COMPATIBILITY.md](COMPATIBILITY.md) 为准。
+当前行为以根目录 [README.md](../README.md)、[ARCHITECTURE.md](ARCHITECTURE.md)、[COMPATIBILITY.md](COMPATIBILITY.md) 与 [plugin-spec.md](plugin-spec.md) 为准。
 
 ## 当前文档
 
@@ -16,6 +16,11 @@
 | [threat-model.md](threat-model.md) | 信任边界、攻击者能力与缓解 |
 | [known-limitations.md](known-limitations.md) | 沙箱、远程台、MCP、更新与 UI 当前缺口 |
 | [token-budget.md](token-budget.md) | token 估算、真实 usage 校准，以及不内嵌 BPE 词表的原因 |
+| [plugin-spec.md](plugin-spec.md) | 插件包格式、权限、依赖、运行时、签名与市场索引规范 |
+| [requirements.md](requirements.md) | 插件市场需求：功能/非功能需求、范围与未决问题 |
+| [plugin-architecture.md](plugin-architecture.md) | 插件市场架构：分层、生命周期、信任链与数据流 |
+| [decisions.md](decisions.md) | 插件市场 ADR：进程隔离、签名、运行态守卫、升级回滚等 |
+| [specs/index.md](specs/index.md) | 插件 14 张票据与实现状态（001–012 已完成） |
 | [win7-validation.md](win7-validation.md) | 真机/VM 判定口径、脚本与证据 |
 | [win7-validation-20261204.md](win7-validation-20261204.md) | 2026-12-04 汇总：v3.2.0–v3.5.0 自检 75/0/2 ×2；host UI 124–130；Win7 UI 123/123 |
 | [win7-validation-20261206-v360.md](win7-validation-20261206-v360.md) | **v3.6.0 Win7 SP1 VM：自检 75/0/2 ×2；UI 探针 215/215 ×2** |

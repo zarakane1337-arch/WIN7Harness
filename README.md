@@ -188,6 +188,7 @@ opencode-go / deepseek-v4.1-flash 在本机 Windows（非 Win7 VM）重跑：22/
 | 🤖 **模型** | OpenAI Chat Completions 兼容端点；支持流式、思考强度、提示缓存、模型列表拉取、自动降级。 |
 | 🧵 **多会话** | 每会话独立引擎/历史/运行态；可同时运行多个会话，切换不打断；后台任务有并发上限。 |
 | 🛠️ **编程智能体** | 文件读写/搜索、代码索引、命令执行、测试、Git、补丁逐段审阅、长期记忆、技能包、MCP、子代理、并发任务。 |
+| 🧩 **工具插件** | 本地 ZIP 与市场安装；Ed25519 签名/哈希校验、依赖与运行时检测、同 ID 升级与一版回滚；插件以独立 MCP 进程运行。 |
 | 📄 **办公文档** | Word / Excel / PowerPoint / Visio 基础生成与读取；无 Office 时走纯 Go 兜底，有 Office 时可套模板/导出 PDF。 |
 | 🎨 **会话 UI** | 拖拽/粘贴/选择附件、图片缩略图、Markdown 安全渲染、emoji 工具状态、可折叠工具卡、最终结论标签、历史窗口化、自动滚动、浅色/深色/高对比主题。 |
 | 🛡️ **安全** | 权限模式（ask/auto/plan）、默认询问、高危命令确认、补丁 diff 审阅、API Key DPAPI/密码加密、更新 SHA256 + Ed25519。 |
@@ -393,6 +394,7 @@ internal/webchat/     WebView2 页面、会话、设置、绑定与托盘
 internal/agent/       对话-工具循环、子代理、验证、成本
 internal/llm/         OpenAI 兼容客户端、TLS/代理/端点诊断
 internal/tools/       文件、命令、Git、测试、MCP、索引等工具
+internal/plugin/      插件清单、签名、安装/升级/回滚、市场索引、依赖与运行时检测
 internal/update/      更新清单、签名验证、GitHub/Gitee 源、下载与替换
 internal/policy/      命令风险分级、权限策略、审批规则
 internal/session/     会话索引、轮次日志、快照/撤销、checkpoint

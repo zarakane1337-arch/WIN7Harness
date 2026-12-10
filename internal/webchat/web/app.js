@@ -2187,12 +2187,87 @@ function renderPluginSection(host,x){
   const verified=p.verified?'<span class="txt-accent2">已验签</span>':'<span class="txt-bad">未验证来源</span>';
   const state=on?(p.connected?('已连接 '+p.tools+' 工具'):'已启用 / 未连接'):'已禁用';
   const err=p.error?'<div class="help txt-bad">'+esc(p.error)+'</div>':'';
-  return `<tr><td>${esc(p.name||p.id)}<div class="help">${esc(p.id)} · ${esc(p.version)}</div></td><td>${verified}<div class="help">${esc(p.pubkey_fp||'')}</div></td><td>${esc(perms)}</td><td>${esc(state)}${err}</td><td><div class="settings-actions"><button data-onclick="pluginToggleForm('${esc(p.id)}',${on?'false':'true'})">${on?'禁用':'启用'}</button><button data-onclick="pluginUninstallForm('${esc(p.id)}')">卸载</button></div></td></tr>`;
+  const lerr=p.last_error?`<div class="help txt-bad">最近错误（${esc(p.last_error_at||'')}）：${esc(p.last_error)}</div>`:'';
+  return `<tr><td>${esc(p.name||p.id)}<div class="help">${esc(p.id)} · ${esc(p.version)}</div></td><td>${verified}<div class="help">${esc(p.pubkey_fp||'')}</div></td><td>${esc(perms)}</td><td>${esc(state)}${err}${lerr}</td><td><div class="settings-actions"><button data-onclick="pluginToggleForm('${esc(p.id)}',${on?'false':'true'})">${on?'禁用':'启用'}</button><button data-onclick="pluginUninstallForm('${esc(p.id)}')">卸载</button>${p.previous?`<button data-onclick="pluginRollbackForm('${esc(p.id)}')">回滚到 ${esc(p.previous)}</button>`:''}</div></td></tr>`;
  }).join('')||'<tr><td colspan="5" class="txt-muted">还没有安装插件。</td></tr>';
  const card=document.createElement('div');
  card.className='settings-card';
  card.innerHTML=`<h2>工具插件 <small>本地 ZIP / MCP</small></h2><p class="help">${esc(x.plugin_warning||'插件以当前用户权限运行，不是沙箱。')}</p><table class="usage-table"><thead><tr><th>插件</th><th>来源</th><th>权限</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table><div class="sgrid mt10"><div class="sfield"><label>本地插件 ZIP</label><input id="pluginZipPath" placeholder="C:\\path\\plugin.zip"></div></div><div class="settings-actions"><button class="primary" data-onclick="pluginPreviewForm()">预览安装</button><span class="help" id="pluginMsg"></span></div><div id="pluginPreviewBox"></div>`;
  host.appendChild(card);
+ renderPluginMarket(host,x);
+}
+
+// ── 插件市场（SPEC-008）──
+// 默认不联网：只有“加载市场/检查更新”按钮会请求索引（SPEC-007 AC-9）。
+let pluginMarketData=null;
+let pluginMarketBusy=false;
+function renderPluginMarket(host,x){
+ const card=document.createElement('div');
+ card.className='settings-card';
+ const dev=x.plugin_dev_unsigned?'<p class="help txt-warn">开发模式：允许未签名索引，来源会持续标记为“未验证来源”。</p>':'';
+ card.innerHTML=`<h2>插件市场 <small>索引</small></h2><p class="help">填写 https 索引地址并点“加载市场”才会联网；请求超时 10 秒，失败时优先用上次缓存。官方 registry 尚未上线，可填镜像或私有源。</p><div class="sgrid"><div class="sfield"><label>索引地址</label><input id="pluginIndexUrl" placeholder="https://example.com/index.json" value="${esc(x.plugin_index_url||'')}"></div><div class="sfield"><label>私有源 key_id</label><input id="pluginKeyID" placeholder="official-2026"></div><div class="sfield"><label>公钥（base64，32 字节）</label><input id="pluginPubkey" placeholder="粘贴索引 Ed25519 公钥"></div></div>${dev}<div class="settings-actions mt10"><button data-onclick="pluginSaveIndexForm()">保存索引设置</button><button data-onclick="pluginResetIndexForm()">恢复默认</button><button class="primary" data-onclick="pluginLoadMarket()">加载市场 / 检查更新</button><span class="help" id="pluginMarketMsg"></span></div><div id="pluginMarketBox"></div>`;
+ host.appendChild(card);
+}
+async function pluginSaveIndexForm(){
+ const val=id=>{const e=$(id);return e?String(e.value||'').trim():''};
+ try{const r=await window.pluginSetIndex(val('pluginIndexUrl'),val('pluginKeyID'),val('pluginPubkey'));setMsgTo('pluginMarketMsg','索引设置已保存'+(r&&r.keys?`（公钥 ${r.keys} 个）`:''),'ok');await renderExtensions()}
+ catch(e){setMsgTo('pluginMarketMsg','保存失败：'+e,'bad')}
+}
+async function pluginResetIndexForm(){
+ try{await window.pluginSetIndex('','','');const u=$('pluginIndexUrl');if(u)u.value='';const m=$('pluginMarketBox');if(m)m.innerHTML='';pluginMarketData=null;setMsgTo('pluginMarketMsg','已恢复默认：未配置索引，不会联网','ok');await renderExtensions()}
+ catch(e){setMsgTo('pluginMarketMsg','恢复失败：'+e,'bad')}
+}
+async function pluginLoadMarket(){ setMsgTo('pluginMarketMsg','正在加载索引…','');
+ try{const d=await window.pluginMarket();pluginMarketData=d;renderMarketBox(d);setMsgTo('pluginMarketMsg',d.error?'索引不可用，见下方':'已加载 '+((d.entries||[]).length)+' 个插件',d.error?'bad':'ok')}
+ catch(e){setMsgTo('pluginMarketMsg','加载失败：'+e,'bad')}
+}
+function marketRow(e){
+ const inst=e.installed_version||'';
+ const badge=inst?`<span class="txt-accent2">已安装 ${esc(inst)}</span>`:'<span class="txt-muted">未安装</span>';
+ const incompat=e.compatible?'':'<div class="help txt-bad">需要更高客户端版本</div>';
+ const deps=(e.dependencies||[]).length?`<div class="help">依赖：${esc((e.dependencies||[]).join('、'))}</div>`:'';
+ let action;
+ if(e.update_available){action=`<button class="primary" data-onclick="pluginMarketInstall('${esc(e.id)}')">更新到 ${esc(e.version)}</button>`}
+ else if(inst){action=`<button data-onclick="pluginRollbackForm('${esc(e.id)}')">回滚</button>`}
+ else{action=`<button class="primary" data-onclick="pluginMarketInstall('${esc(e.id)}')">安装</button>`}
+ return `<tr><td>${esc(e.name)}<div class="help">${esc(e.id)} · v${esc(e.version)}</div></td><td>${esc(e.author)}${e.verified_author?' · 有作者公钥':''}</td><td>${esc(e.permission_summary||'未声明额外权限')}${deps}</td><td>${badge}${incompat}</td><td><div class="settings-actions">${action}</div></td></tr>`;
+}
+function renderMarketBox(d){
+ const box=$('pluginMarketBox');if(!box)return;
+ if(!d||!d.configured){box.innerHTML='<p class="help">未配置索引地址。填写后点“加载市场”；未配置时不会发起任何网络请求。</p>';return}
+ const warn=(d.warnings||[]).map(w=>`<div class="help">${esc(w)}</div>`).join('');
+ if(d.error){box.innerHTML=`<div class="mt10"><p class="help txt-bad">${esc(d.error)}</p>${warn}<div class="settings-actions"><button data-onclick="pluginLoadMarket()">重试</button></div></div>`;return}
+ const flags=[];if(d.stale)flags.push('<span class="txt-warn">离线：使用缓存</span>');if(d.unsigned)flags.push('<span class="txt-bad">未验证来源</span>');
+ const rows=(d.entries||[]).map(marketRow).join('')||'<tr><td colspan="5" class="txt-muted">索引为空。</td></tr>';
+ box.innerHTML=`<div class="settings-actions mt10">${flags.join(' ')}<input id="pluginSearch" type="search" placeholder="搜索 ID / 名称 / 描述" data-oninput="pluginFilterMarket()"><button data-onclick="pluginCheckUpdatesUI()">检查更新</button><span class="help">${esc(d.fetched_at||'')}</span></div><table class="usage-table"><thead><tr><th>插件</th><th>作者</th><th>权限</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>${warn}`;
+}
+async function pluginCheckUpdatesUI(){
+ setMsgTo('pluginMarketMsg','正在检查更新…','');
+ try{const d=await window.pluginCheckUpdates();pluginMarketData=d;renderMarketBox(d);
+  const n=(d.updates||[]).length;setMsgTo('pluginMarketMsg',n?('发现 '+n+' 个可更新插件'):'没有可更新的插件',n?'ok':'')}
+ catch(e){setMsgTo('pluginMarketMsg','检查失败：'+e,'bad')}
+}
+function pluginFilterMarket(){
+ const q=(($('pluginSearch')||{}).value||'').toLowerCase();
+ const rows=((pluginMarketData&&pluginMarketData.entries)||[]).filter(e=>!q||[e.id,e.name,e.desc].join(' ').toLowerCase().includes(q));
+ const tb=document.querySelector('#pluginMarketBox tbody');
+ if(tb)tb.innerHTML=rows.map(marketRow).join('')||'<tr><td colspan="5" class="txt-muted">没有匹配的插件。</td></tr>';
+}
+async function pluginMarketInstall(id){
+ if(pluginMarketBusy){setMsgTo('pluginMarketMsg','上一个操作还在进行中','');return}
+ const e=((pluginMarketData&&pluginMarketData.entries)||[]).find(x=>x.id===id);
+ if(!e)return;
+ const verb=e.installed_version?'升级':'安装';
+ const dep=(e.dependencies||[]).length?`依赖：${e.dependencies.join('、')}\n\n`:'';
+ if(!window.confirm(`${verb} ${e.name} v${e.version}？\n\n权限：${e.permission_summary||'未声明'}\n\n${dep}插件以当前用户权限运行，不是沙箱。`))return;
+ pluginMarketBusy=true;
+ try{await window.pluginInstallMarket(id);setMsgTo('pluginMarketMsg',verb+'完成：'+id,'ok');await pluginLoadMarket();await renderExtensions()}
+ catch(err){setMsgTo('pluginMarketMsg',verb+'失败：'+err,'bad');await renderExtensions()}
+ finally{pluginMarketBusy=false}
+}
+async function pluginRollbackForm(id){
+ try{if(!window.confirm('回滚插件 '+id+' 到上一版本？'))return;await window.pluginRollback(id);setMsgTo('pluginMsg','已回滚 '+id,'ok');await renderExtensions()}
+ catch(e){setMsgTo('pluginMsg','回滚失败：'+e,'bad')}
 }
 async function pluginPreviewForm(){
  const el=$('pluginZipPath');const p=el?el.value.trim():'';
