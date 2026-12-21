@@ -133,3 +133,27 @@ type Router interface {
 	// Routes 返回当前已注册规则（按注册序）；无规则时返回空切片或 nil。
 	Routes() []RouteRule
 }
+
+// Credentials 是一次 HTTP Auth 自动应答使用的凭据（SPEC-053）。
+//
+// 凭据由调用参数传入、绑定 Context、仅内存持有：不落盘、不进配置、
+// 不跨 Context 共享，任何日志/审计/错误文案不得包含其原文（SPEC-050）。
+type Credentials struct {
+	// Username 是 Basic Auth 用户名。
+	Username string `json:"username"`
+	// Password 是 Basic Auth 密码。
+	Password string `json:"password"`
+}
+
+// HTTPAuthProvider 是 M4 HTTP Auth 自动应答的可选 Context 扩展接口（SPEC-053）。
+//
+// 与 Router 同模式：调用方对 core.Context 做类型断言后使用；凭据挂
+// BrowserContext，对其全部 session 的 Fetch.authRequired 挑战生效。
+// 同 realm 重试上限 3 次，超限后空 response 放行 401；只读模式注册即
+// 返回 read_only（SPEC-049 附录 A 决策表 R6）。
+type HTTPAuthProvider interface {
+	// RegisterHTTPAuth 注册凭据（内存持有；重复注册覆盖前一次）。
+	RegisterHTTPAuth(ctx context.Context, cred Credentials) error
+	// ClearHTTPAuth 清除已注册凭据，后续挑战回退空应答。
+	ClearHTTPAuth(ctx context.Context) error
+}

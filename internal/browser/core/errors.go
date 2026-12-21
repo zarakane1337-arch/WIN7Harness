@@ -79,6 +79,9 @@ const (
 	CodeRouteFailed Code = "route_failed"
 	// CodeRoutePatternInvalid：路由规则的 pattern 或参数无效（SPEC-052，SPEC-049 附录 B）。
 	CodeRoutePatternInvalid Code = "route_pattern_invalid"
+	// CodeAuthFailed：HTTP Auth 自动应答失败（含重试上限后放行 401 的显式结果，
+	// SPEC-053，SPEC-049 附录 B）。
+	CodeAuthFailed Code = "auth_failed"
 )
 
 // PwError 是浏览器内核的统一错误载体。
@@ -514,6 +517,27 @@ func NewRoutePatternInvalid(op, reason string) *PwError {
 		Op:    op,
 		Cause: errors.New(reason),
 		Hint:  "检查路由 pattern（glob）、action 与 fulfill/rewrite 参数",
+	}
+}
+
+// NewAuthFailed 构造 HTTP Auth 自动应答失败的包装错误（SPEC-053）。
+//
+// 调用方必须保证 cause 文案先过脱敏引擎（challenge 头/realm 不得原样进日志）；
+// 凭据值绝不出现在 reason 或 cause 里。
+func NewAuthFailed(op, reason string, cause error) *PwError {
+	if reason == "" {
+		reason = "HTTP Auth 自动应答失败"
+	}
+	if cause == nil {
+		cause = errors.New(reason)
+	} else {
+		cause = fmt.Errorf("%s: %w", reason, cause)
+	}
+	return &PwError{
+		Kind:  CodeAuthFailed,
+		Op:    op,
+		Cause: cause,
+		Hint:  "检查凭据注册状态、Fetch 拦截与挑战响应；同 realm 重试超限后 401 会正常放行",
 	}
 }
 

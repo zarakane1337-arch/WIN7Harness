@@ -773,8 +773,9 @@ func (c *Context) NewPage(ctx context.Context, opt core.PageOptions) (core.Page,
 	// 页面关闭后刷新 Context 的空闲计时，避免把"刚关完页"的空壳立刻回收。
 	p.setOnClose(c.touch)
 	p.setOwnerContext(c)
-	// 注册表非空：新页自动对齐 Fetch 拦截（SPEC-052 AC-2；新页尚无 OOPIF，仅 root session）。
-	if c.routeCount() > 0 {
+	// 注册表或凭据非空：新页自动对齐 Fetch 拦截（SPEC-052 AC-2 / SPEC-053；
+	// 新页尚无 OOPIF，仅 root session）。
+	if c.routeFetchWanted() {
 		c.fetchEnableConns(ctx, pageSessionConns(p), c.fetchEnableParams())
 	}
 
@@ -853,8 +854,10 @@ func (c *Context) shutdown(ctx context.Context, reason string, dispose bool) err
 	contextID := c.browserContextID
 	c.mu.Unlock()
 
-	// 关停路由消费循环（排空未决事件并放行，不留挂死请求与 goroutine）。
+	// 关停路由消费循环（排空未决事件并放行，不留挂死请求与 goroutine），
+	// 并销毁内存中的 HTTP Auth 凭据（SPEC-053：生命周期与 Context 一致）。
 	c.stopRouteConsumer()
+	c.authWipe()
 
 	for _, p := range pages {
 		if pg, ok := p.(*Page); ok {

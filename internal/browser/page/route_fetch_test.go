@@ -130,10 +130,13 @@ func (c *routeOOPIFConn) callsOf(method string) []protoCall {
 }
 
 // routePattern 断言一次 Fetch.enable 调用的 patterns 与 handleAuthRequests。
+//
+// SPEC-053 起 handleAuthRequests 恒为 true：authRequired 事件必须始终可达
+// （未注册凭据时由消费侧回 Default 空应答，行为等同 M3）。
 func routeAssertEnable(t *testing.T, call protoCall, wantPatterns ...string) {
 	t.Helper()
-	if got, ok := call.Params["handleAuthRequests"]; !ok || got != false {
-		t.Fatalf("Fetch.enable 的 handleAuthRequests 应为 false，实际 %v", got)
+	if got, ok := call.Params["handleAuthRequests"]; !ok || got != true {
+		t.Fatalf("Fetch.enable 的 handleAuthRequests 应为 true，实际 %v", got)
 	}
 	raw, err := json.Marshal(call.Params["patterns"])
 	if err != nil {

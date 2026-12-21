@@ -248,6 +248,12 @@ func (p *Page) handleFrameEvent(s *frameSession, method string, raw json.RawMess
 		p.routeObservePaused(s, raw)
 		return
 	}
+	if method == "Fetch.authRequired" {
+		// HTTP Auth 挑战走同一 Context 级队列（SPEC-053）；
+		// 消费侧按凭据注册状态决定 ProvideCredentials 或 Default 空应答。
+		p.routeObserveAuth(s, raw)
+		return
+	}
 	if strings.HasPrefix(method, "Network.") {
 		// root session 与 OOPIF 子 session 的 Network 事件统一从这里进入 HAR 采集器。
 		p.harObserve(s, method, raw)

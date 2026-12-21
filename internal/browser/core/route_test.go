@@ -195,3 +195,26 @@ func (routeStub) ClearRoutes(ctx context.Context) error              { return ni
 func (routeStub) Routes() []RouteRule                                { return nil }
 
 var _ Router = routeStub{}
+
+// authStub 确保 HTTPAuthProvider 扩展接口签名编译期被实现用例锁定（SPEC-053，
+// 沿用 Router 的 routeStub 先例；可选扩展接口的契约锁在测试侧完成）。
+func (routeStub) RegisterHTTPAuth(ctx context.Context, cred Credentials) error { return nil }
+func (routeStub) ClearHTTPAuth(ctx context.Context) error                      { return nil }
+
+var _ HTTPAuthProvider = routeStub{}
+
+// TestAuthErrorConstructor 锁定 NewAuthFailed 的错误码与包装语义（SPEC-053）。
+func TestAuthErrorConstructor(t *testing.T) {
+	failed := NewAuthFailed("register_http_auth", "Fetch 通道不可用", nil)
+	if failed.Code() != CodeAuthFailed || !IsCode(failed, CodeAuthFailed) {
+		t.Fatalf("NewAuthFailed 错误码不符：%v", failed)
+	}
+	if !strings.Contains(failed.Error(), "auth_failed") || !strings.Contains(failed.Error(), "Fetch 通道不可用") {
+		t.Fatalf("NewAuthFailed 文案不符：%v", failed)
+	}
+	cause := errors.New("session closed")
+	wrapped := NewAuthFailed("auth", "凭据应答失败", cause)
+	if !IsCode(fmt.Errorf("包装: %w", wrapped), CodeAuthFailed) || !errors.Is(wrapped, cause) {
+		t.Fatalf("NewAuthFailed 应包装底层错误：%v", wrapped)
+	}
+}
