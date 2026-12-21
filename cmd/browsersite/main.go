@@ -433,6 +433,13 @@ func handleServiceWorker(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, `// browsersite fixture service worker
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
-self.addEventListener('fetch', function () { /* 透传，仅用于验证注册 */ });
+self.addEventListener('fetch', function (event) {
+  var url = new URL(event.request.url);
+  if (url.searchParams.get('swprobe') === '1') {
+    event.respondWith(new Response('served-by-sw', { headers: { 'x-served-by': 'sw' } }));
+    return;
+  }
+  /* 其余路径透传，仅用于验证注册与 bypass */
+});
 `)
 }

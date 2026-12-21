@@ -675,6 +675,13 @@ type Context struct {
 	// routes 是 Context 级路由注册表（SPEC-052）；零值可用。
 	routes routeRegistry
 
+	// 网络仿真状态（SPEC-054，受 netMu 保护）：当前生效条件与 SW bypass，
+	// 供状态查询与 NewPage 补发。
+	netMu          sync.Mutex
+	networkCond    core.NetworkConditions
+	networkHasCond bool
+	swBypass       bool
+
 	mu           sync.Mutex
 	pages        []core.Page
 	creating     int
@@ -777,6 +784,8 @@ func (c *Context) NewPage(ctx context.Context, opt core.PageOptions) (core.Page,
 	if c.routeCount() > 0 {
 		c.fetchEnableConns(ctx, pageSessionConns(p), c.fetchEnableParams())
 	}
+	// 网络仿真在效：新页自动对齐离线/限速与 SW bypass（SPEC-054；新页尚无 OOPIF）。
+	c.reapplyNetworkEmulation(ctx, p)
 
 	if opt.URL != "" {
 		want := opt.WaitUntil

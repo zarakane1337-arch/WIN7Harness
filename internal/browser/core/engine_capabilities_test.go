@@ -22,6 +22,22 @@ func TestCapabilitiesM2(t *testing.T) {
 	}
 }
 
+// SPEC-054：SW 控制与离线/限速能力位并入 CapabilitiesM4，不污染 M2/M3。
+func TestEmulationCapabilityNetworkEmulation(t *testing.T) {
+	if CapabilityNetworkEmulation == 0 {
+		t.Fatal("CapabilityNetworkEmulation 不应为零值")
+	}
+	if !CapabilitiesM4.Has(CapabilityNetworkEmulation) {
+		t.Fatalf("CapabilitiesM4 缺少 CapabilityNetworkEmulation：%b", CapabilitiesM4)
+	}
+	if CapabilitiesM3.Has(CapabilityNetworkEmulation) || CapabilitiesM2.Has(CapabilityNetworkEmulation) {
+		t.Fatal("CapabilityNetworkEmulation 不应混入 M2/M3")
+	}
+	if !CapabilitiesM4.Has(CapabilityHAR) || !CapabilitiesM4.Has(CapabilityRoute) {
+		t.Fatalf("CapabilitiesM4 既有能力位不应被破坏：%b", CapabilitiesM4)
+	}
+}
+
 func TestUnsupportedChromium109Message(t *testing.T) {
 	err := NewUnsupportedChromium109("new_context", "Context 隔离")
 	if !IsCode(err, CodeUnsupported) {
